@@ -20,6 +20,12 @@ String shortDate(DateTime d) =>
 String longDate(DateTime d) =>
     '${_dias[d.weekday - 1]} ${d.day} de ${_meses[d.month - 1]} del ${d.year}';
 
+/// Nombre del mes en español con mayúscula inicial: `12` → `Diciembre`.
+String nombreMes(int mes) => _meses[mes - 1][0].toUpperCase() + _meses[mes - 1].substring(1);
+
+/// `Diciembre 2026`
+String mesAnio(DateTime d) => '${nombreMes(d.month)} ${d.year}';
+
 /// `true` si ambas fechas caen en el mismo día.
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;

@@ -29,6 +29,9 @@ class FinanzasPage extends ConsumerStatefulWidget {
 
 class _FinanzasPageState extends ConsumerState<FinanzasPage> {
   FinanzasPeriodo _periodo = FinanzasPeriodo.mes;
+
+  /// Mes que se está analizando (siempre el día 1). Por defecto, el mes actual.
+  DateTime _ancla = DateTime(DateTime.now().year, DateTime.now().month, 1);
   _Vista _vista = _Vista.resultados;
   FinanzasData? _ultima;
 
@@ -55,9 +58,12 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
     } else {
       try {
         final hoy = DateTime.now();
+        // Si el período termina después de hoy, se corta en hoy: no hay datos del futuro.
+        final hoyDia = DateTime(hoy.year, hoy.month, hoy.day);
+        final finPeriodo = _periodo.fin(_ancla);
         final data = calcularFinanzas(
-          inicio: _periodo.inicio(hoy),
-          fin: DateTime(hoy.year, hoy.month, hoy.day),
+          inicio: _periodo.inicio(_ancla),
+          fin: finPeriodo.isAfter(hoyDia) ? hoyDia : finPeriodo,
           ventas: ventas.requireValue,
           detalles: detalles.requireValue,
           gastos: gastos.requireValue,
@@ -85,9 +91,10 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
                     final data = _ultima!;
                     exportarPdf(
                       context,
-                      titulo: 'Reporte financiero - ${_periodo.nombre}',
-                      archivo: 'finanzas_${_periodo.name}.pdf',
-                      construir: () => construirFinanzasPdf(data, _periodo.nombre),
+                      titulo: 'Reporte financiero - $_nombrePeriodo',
+                      archivo:
+                          'finanzas_${_periodo.name}_${_ancla.year}${_ancla.month.toString().padLeft(2, '0')}.pdf',
+                      construir: () => construirFinanzasPdf(data, _nombrePeriodo),
                     );
                   },
           ),
@@ -97,6 +104,32 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
     );
   }
 
+  String get _nombrePeriodo => _periodo.nombreDe(_ancla, DateTime.now());
+
+  DateTime get _mesActual => DateTime(DateTime.now().year, DateTime.now().month, 1);
+
+  /// `true` si el período elegido incluye el día de hoy.
+  bool get _incluyeHoy {
+    final hoy = DateTime.now();
+    final hoyDia = DateTime(hoy.year, hoy.month, hoy.day);
+    return !_periodo.inicio(_ancla).isAfter(hoyDia) && !_periodo.fin(_ancla).isBefore(hoyDia);
+  }
+
+  Future<void> _elegirMes() async {
+    final elegido = await showModalBottomSheet<DateTime>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _MesSheet(inicial: _ancla, maximo: _mesActual),
+    );
+    if (elegido != null) setState(() => _ancla = elegido);
+  }
+
+  void _moverMes(int delta) {
+    final nuevo = DateTime(_ancla.year, _ancla.month + delta, 1);
+    if (nuevo.isAfter(_mesActual)) return;
+    setState(() => _ancla = nuevo);
+  }
+
   Widget _contenido(BuildContext context, FinanzasData d) {
     final scheme = Theme.of(context).colorScheme;
     return ListView(
@@ -104,6 +137,41 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
       children: [
         const Text('Cómo va tu negocio, explicado sin tecnicismos.'),
         const SizedBox(height: 12),
+        // Selector de mes: flechas para moverse y un toque para elegir cualquier mes.
+        Row(
+          children: [
+            IconButton.filledTonal(
+              tooltip: 'Mes anterior',
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () => _moverMes(-1),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _elegirMes,
+                icon: const Icon(Icons.calendar_month_rounded, size: 20),
+                label: Text(mesAnio(_ancla)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Mes siguiente',
+              icon: const Icon(Icons.chevron_right_rounded),
+              onPressed: _ancla.isBefore(_mesActual) ? () => _moverMes(1) : null,
+            ),
+          ],
+        ),
+        if (_ancla != _mesActual)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _ancla = _mesActual),
+              icon: const Icon(Icons.today_rounded, size: 18),
+              label: const Text('Volver al mes actual'),
+            ),
+          ),
+        const SizedBox(height: 8),
         PillSelector<FinanzasPeriodo>(
           values: FinanzasPeriodo.values,
           labels: [for (final p in FinanzasPeriodo.values) p.etiqueta],
@@ -151,7 +219,7 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Hero(
-          titulo: 'Ganancia neta · ${_periodo.nombre}',
+          titulo: 'Ganancia neta · $_nombrePeriodo',
           valor: money(ganancia),
           pie: '${d.numeroVentas} ventas · ${d.paresVendidos} pares vendidos',
           alerta: ganancia < 0,
@@ -186,6 +254,10 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
           alerta: d.patrimonio < 0,
         ),
         const SizedBox(height: 12),
+        if (!_incluyeHoy)
+          const _Nota(
+            'El balance siempre muestra cómo está tu negocio hoy, aunque hayas elegido otro período.',
+          ),
         const _Subtitulo('Lo que tienes'),
         _Tabla(filas: [
           _Fila('Efectivo (estimado)', money(d.efectivoEstimado),
@@ -216,7 +288,7 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Hero(
-          titulo: 'Flujo neto · ${_periodo.nombre}',
+          titulo: 'Flujo neto · $_nombrePeriodo',
           valor: money(d.flujoNeto),
           pie: d.flujoNeto >= 0
               ? 'Entró más dinero del que salió'
@@ -250,11 +322,102 @@ class _FinanzasPageState extends ConsumerState<FinanzasPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Razones financieras · ${_periodo.nombre}',
+        Text('Razones financieras · $_nombrePeriodo',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        if (!_incluyeHoy)
+          const _Nota(
+            'Las razones que usan el inventario o el efectivo (como la rotación) se calculan con la '
+            'situación de hoy, no con la del período elegido.',
+          ),
         const SizedBox(height: 10),
         for (final r in d.razones) _RazonCard(razon: r),
       ],
+    );
+  }
+}
+
+/// Hoja para elegir un mes: flechas para cambiar de año y una cuadrícula con los 12 meses.
+class _MesSheet extends StatefulWidget {
+  final DateTime inicial;
+
+  /// Último mes que se puede elegir (el actual): no hay datos del futuro.
+  final DateTime maximo;
+
+  const _MesSheet({required this.inicial, required this.maximo});
+
+  @override
+  State<_MesSheet> createState() => _MesSheetState();
+}
+
+class _MesSheetState extends State<_MesSheet> {
+  static const _primerAnio = 2020;
+  late int _anio = widget.inicial.year;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Año anterior',
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  onPressed: _anio > _primerAnio ? () => setState(() => _anio--) : null,
+                ),
+                SizedBox(
+                  width: 90,
+                  child: Text('$_anio',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  tooltip: 'Año siguiente',
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  onPressed: _anio < widget.maximo.year ? () => setState(() => _anio++) : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 2.2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              children: [
+                for (var mes = 1; mes <= 12; mes++)
+                  Builder(builder: (context) {
+                    final fecha = DateTime(_anio, mes, 1);
+                    final futuro = fecha.isAfter(widget.maximo);
+                    final seleccionado =
+                        fecha.year == widget.inicial.year && fecha.month == widget.inicial.month;
+                    return ChoiceChip(
+                      label: SizedBox(
+                        width: double.infinity,
+                        child: Text(nombreMes(mes).substring(0, 3), textAlign: TextAlign.center),
+                      ),
+                      selected: seleccionado,
+                      showCheckmark: false,
+                      selectedColor: scheme.primary,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: seleccionado ? Colors.white : null,
+                      ),
+                      onSelected: futuro ? null : (_) => Navigator.pop(context, fecha),
+                    );
+                  }),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

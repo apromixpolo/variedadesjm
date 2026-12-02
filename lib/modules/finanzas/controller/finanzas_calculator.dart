@@ -13,6 +13,7 @@ import 'package:variedadesjm/modules/gasto/entity/gasto.dart';
 import 'package:variedadesjm/modules/inventario/entity/inventario.dart';
 import 'package:variedadesjm/modules/reserva/entity/reserva.dart';
 import 'package:variedadesjm/modules/venta/entity/venta.dart';
+import 'package:variedadesjm/shared/utils/format.dart';
 import 'package:variedadesjm/modules/venta_detalle/entity/venta_detalle.dart';
 
 /// Ventana de tiempo que analiza la pantalla de Finanzas.
@@ -30,6 +31,30 @@ extension FinanzasPeriodoX on FinanzasPeriodo {
         FinanzasPeriodo.trimestre => 'este trimestre',
         FinanzasPeriodo.anio => 'este año',
       };
+
+  /// Último día del período que contiene a [fecha] (aunque sea futuro).
+  DateTime fin(DateTime fecha) => switch (this) {
+        FinanzasPeriodo.mes => DateTime(fecha.year, fecha.month + 1, 0),
+        FinanzasPeriodo.trimestre =>
+          DateTime(fecha.year, ((fecha.month - 1) ~/ 3) * 3 + 4, 0),
+        FinanzasPeriodo.anio => DateTime(fecha.year, 12, 31),
+      };
+
+  /// Nombre del período que contiene a [ancla] para títulos y PDF:
+  /// "este mes" si contiene a [hoy]; si no, "noviembre de 2026", "Oct - Dic 2026" o "2026".
+  String nombreDe(DateTime ancla, DateTime hoy) {
+    final soloHoy = DateTime(hoy.year, hoy.month, hoy.day);
+    final esActual = !inicio(ancla).isAfter(soloHoy) && !fin(ancla).isBefore(soloHoy);
+    if (esActual) return nombre;
+    final primero = inicio(ancla);
+    final ultimo = fin(ancla);
+    return switch (this) {
+      FinanzasPeriodo.mes => '${nombreMes(primero.month).toLowerCase()} de ${primero.year}',
+      FinanzasPeriodo.trimestre =>
+        '${nombreMes(primero.month).substring(0, 3)} - ${nombreMes(ultimo.month).substring(0, 3)} ${primero.year}',
+      FinanzasPeriodo.anio => '${primero.year}',
+    };
+  }
 
   /// Primer día del período que contiene a [hoy].
   DateTime inicio(DateTime hoy) => switch (this) {
