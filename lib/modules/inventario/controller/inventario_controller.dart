@@ -5,6 +5,7 @@ import 'package:variedadesjm/controllers/providers/sembast_core_providers.dart';
 import 'package:variedadesjm/shared/data/app_data_provider.dart';
 import 'package:variedadesjm/shared/themes/colors.dart';
 import 'package:variedadesjm/modules/inventario/control/inventario_dao.dart';
+import 'package:variedadesjm/modules/inventario/control/inventario_filtros_extra.dart';
 import 'package:variedadesjm/modules/inventario/entity/inventario.dart';
 import 'package:variedadesjm/modules/inventario/service/inventario_service.dart';
 import 'package:variedadesjm/shared/models/filter_params.dart';
@@ -32,6 +33,7 @@ class InventarioState {
   final String? filtroIdMarca;
   final EstadoZapato? filtroEstado;
   final InventarioOrden orden;
+  final InventarioFiltrosExtra extra;
 
   InventarioState({
     required this.items,
@@ -41,6 +43,7 @@ class InventarioState {
     this.filtroIdMarca,
     this.filtroEstado,
     this.orden = InventarioOrden.antiguos,
+    this.extra = InventarioFiltrosExtra.vacio,
   });
 
   InventarioState copyWith({
@@ -51,6 +54,7 @@ class InventarioState {
     String? filtroIdMarca,
     EstadoZapato? filtroEstado,
     InventarioOrden? orden,
+    InventarioFiltrosExtra? extra,
     bool clearZapato = false,
     bool clearMarca = false,
     bool clearEstado = false,
@@ -62,6 +66,7 @@ class InventarioState {
       filtroIdZapato: clearZapato ? null : (filtroIdZapato ?? this.filtroIdZapato),
       filtroIdMarca: clearMarca ? null : (filtroIdMarca ?? this.filtroIdMarca),
       orden: orden ?? this.orden,
+      extra: extra ?? this.extra,
       filtroEstado: clearEstado ? null : (filtroEstado ?? this.filtroEstado),
     );
   }
@@ -120,11 +125,13 @@ class InventarioController extends AsyncNotifier<InventarioState> {
     bool clearMarca = false,
     bool clearEstado = false,
     InventarioOrden? orden,
+    InventarioFiltrosExtra? extra,
     bool mostrarCarga = true,
   }) async {
     final currentState = state.value;
     if (currentState == null) return;
     final nextOrden = orden ?? currentState.orden;
+    final nextExtra = extra ?? currentState.extra;
 
     final nextZapato = clearZapato ? null : (idZapato ?? currentState.filtroIdZapato);
     final nextMarca = clearMarca ? null : (idMarca ?? currentState.filtroIdMarca);
@@ -141,6 +148,10 @@ class InventarioController extends AsyncNotifier<InventarioState> {
         estado: nextEstado,
         idsZapatoMarca: nextMarca == null ? null : await _idsZapatoDeMarca(db, nextMarca),
         idsZapatoTexto: await _idsZapatoPorTexto(db, nuevosFiltros.query),
+        idsZapatoPrecio: nextExtra.tieneRangoVenta
+            ? await _idsZapatoPorPrecioVenta(db, nextExtra.ventaMin, nextExtra.ventaMax)
+            : null,
+        extra: nextExtra,
         campoOrden: nextOrden.campo,
         ascendente: nextOrden.ascendente,
       );
@@ -153,6 +164,7 @@ class InventarioController extends AsyncNotifier<InventarioState> {
         filtroIdMarca: nextMarca,
         filtroEstado: nextEstado,
         orden: nextOrden,
+        extra: nextExtra,
         clearZapato: clearZapato,
         clearMarca: clearMarca,
         clearEstado: clearEstado,
@@ -180,6 +192,7 @@ class InventarioController extends AsyncNotifier<InventarioState> {
     String? idZapato,
     String? idMarca,
     EstadoZapato? estado,
+    InventarioFiltrosExtra? extra,
   }) async {
     if (state.value == null) return;
     final nuevosFiltros = state.value!.filtros.resetPage();
@@ -188,6 +201,7 @@ class InventarioController extends AsyncNotifier<InventarioState> {
       idZapato: idZapato,
       idMarca: idMarca,
       estado: estado,
+      extra: extra ?? InventarioFiltrosExtra.vacio,
       clearZapato: idZapato == null,
       clearMarca: idMarca == null,
       clearEstado: estado == null,
@@ -213,6 +227,21 @@ class InventarioController extends AsyncNotifier<InventarioState> {
   Future<List<String>> _idsZapatoDeMarca(Database db, String idMarca) async {
     final store = stringMapStoreFactory.store(SembastStores.zapato);
     return store.findKeys(db, finder: Finder(filter: Filter.equals('idMarca', idMarca)));
+  }
+
+  /// Ids de los modelos cuyo precio de venta sugerido está entre [min] y [max].
+  Future<List<String>> _idsZapatoPorPrecioVenta(Database db, double? min, double? max) {
+    return stringMapStoreFactory.store(SembastStores.zapato).findKeys(
+          db,
+          finder: Finder(
+            filter: Filter.custom((s) {
+              final v = s.value;
+              if (v is! Map) return false;
+              final precio = (v['precioVentaSugerido'] as num?)?.toDouble();
+              return precio != null && InventarioFiltrosExtra.enRango(precio, min, max);
+            }),
+          ),
+        );
   }
 
   /// Ids de los modelos cuyo nombre, o el de su marca, contiene [query].

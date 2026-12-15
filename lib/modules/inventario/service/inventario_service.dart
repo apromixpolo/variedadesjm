@@ -1,3 +1,4 @@
+import 'package:variedadesjm/modules/inventario/control/inventario_filtros_extra.dart';
 import 'dart:math';
 import 'package:variedadesjm/modules/inventario/entity/inventario.dart';
 import 'package:variedadesjm/modules/inventario/control/inventario_dao.dart';
@@ -266,6 +267,8 @@ class InventarioService {
     EstadoZapato? estado,
     List<String>? idsZapatoMarca,
     List<String>? idsZapatoTexto,
+    List<String>? idsZapatoPrecio,
+    InventarioFiltrosExtra? extra,
     String campoOrden = 'fechaCompra',
     bool? ascendente,
   }) async {
@@ -276,6 +279,8 @@ class InventarioService {
         estado: estado,
         idsZapatoMarca: idsZapatoMarca,
         idsZapatoTexto: idsZapatoTexto,
+        idsZapatoPrecio: idsZapatoPrecio,
+        extra: extra,
         campoOrden: campoOrden,
         ascendente: ascendente,
       ),
@@ -285,6 +290,8 @@ class InventarioService {
         estado: estado,
         idsZapatoMarca: idsZapatoMarca,
         idsZapatoTexto: idsZapatoTexto,
+        idsZapatoPrecio: idsZapatoPrecio,
+        extra: extra,
       ),
     ]);
 

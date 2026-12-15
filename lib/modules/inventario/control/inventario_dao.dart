@@ -3,6 +3,7 @@ import 'package:variedadesjm/controllers/database/sembast_abstract_dao.dart';
 import 'package:variedadesjm/modules/inventario/entity/inventario.dart';
 import 'package:variedadesjm/controllers/database/sembast_stores.dart';
 import 'package:variedadesjm/shared/models/filter_params.dart';
+import 'package:variedadesjm/modules/inventario/control/inventario_filtros_extra.dart';
 
 class InventarioDAO extends SembastDao<Inventario> {
   InventarioDAO(Database database) : super(database, SembastStores.inventario);
@@ -33,6 +34,8 @@ class InventarioDAO extends SembastDao<Inventario> {
     EstadoZapato? estado,
     List<String>? idsZapatoMarca,
     List<String>? idsZapatoTexto,
+    List<String>? idsZapatoPrecio,
+    InventarioFiltrosExtra? extra,
   }) {
     final List<Filter> filters = [];
 
@@ -66,6 +69,27 @@ class InventarioDAO extends SembastDao<Inventario> {
       filters.add(Filter.equals('estado', estado.name));
     }
 
+    // Modelos cuyo precio de venta está dentro del rango pedido.
+    if (idsZapatoPrecio != null) {
+      filters.add(
+        idsZapatoPrecio.isEmpty
+            ? Filter.custom((_) => false)
+            : Filter.inList('idZapato', idsZapatoPrecio),
+      );
+    }
+
+    if (extra != null) {
+      if (extra.tallas.isNotEmpty) {
+        filters.add(Filter.inList('talla', extra.tallas.toList()));
+      }
+      if (extra.costoMin != null) {
+        filters.add(Filter.greaterThanOrEquals('precioCompra', extra.costoMin!));
+      }
+      if (extra.costoMax != null) {
+        filters.add(Filter.lessThanOrEquals('precioCompra', extra.costoMax!));
+      }
+    }
+
     if (filters.isEmpty) return null;
     if (filters.length == 1) return filters.first;
     return Filter.and(filters);
@@ -86,6 +110,8 @@ class InventarioDAO extends SembastDao<Inventario> {
     EstadoZapato? estado,
     List<String>? idsZapatoMarca,
     List<String>? idsZapatoTexto,
+    List<String>? idsZapatoPrecio,
+    InventarioFiltrosExtra? extra,
     String campoOrden = 'fechaCompra',
     bool? ascendente,
   }) async {
@@ -96,6 +122,8 @@ class InventarioDAO extends SembastDao<Inventario> {
         estado: estado,
         idsZapatoMarca: idsZapatoMarca,
         idsZapatoTexto: idsZapatoTexto,
+        idsZapatoPrecio: idsZapatoPrecio,
+        extra: extra,
       );
       final isAscending = ascendente ?? params.sortDirection == SortDirection.asc;
 
@@ -140,6 +168,8 @@ class InventarioDAO extends SembastDao<Inventario> {
     EstadoZapato? estado,
     List<String>? idsZapatoMarca,
     List<String>? idsZapatoTexto,
+    List<String>? idsZapatoPrecio,
+    InventarioFiltrosExtra? extra,
   }) async {
     try {
       final filter = _buildFilter(
@@ -148,6 +178,8 @@ class InventarioDAO extends SembastDao<Inventario> {
         estado: estado,
         idsZapatoMarca: idsZapatoMarca,
         idsZapatoTexto: idsZapatoTexto,
+        idsZapatoPrecio: idsZapatoPrecio,
+        extra: extra,
       );
       return await store.count(database, filter: filter);
     } catch (e, stackTrace) {

@@ -114,6 +114,7 @@ class InventarioPage extends ConsumerWidget {
                   idZapato: state.filtroIdZapato,
                   idMarca: state.filtroIdMarca,
                   estado: estado,
+                  extra: state.extra,
                 ),
               );
 
@@ -153,10 +154,14 @@ class InventarioPage extends ConsumerWidget {
                             onPressed: () => _abrirOrden(context, notifier, state.orden),
                           ),
                           const SizedBox(width: 4),
-                          IconButton.filled(
-                            tooltip: 'Más filtros',
-                            icon: const Icon(Icons.filter_list_rounded),
-                            onPressed: () => InventarioFilterModal.show(context),
+                          Badge(
+                            isLabelVisible: state.extra.activos > 0,
+                            label: Text('${state.extra.activos}'),
+                            child: IconButton.filled(
+                              tooltip: 'Más filtros',
+                              icon: const Icon(Icons.filter_list_rounded),
+                              onPressed: () => InventarioFilterModal.show(context),
+                            ),
                           ),
                         ],
                       ),
