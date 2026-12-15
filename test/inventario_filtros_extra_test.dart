@@ -18,7 +18,7 @@ void main() {
     test('activos cuenta cada criterio una sola vez', () {
       expect(InventarioFiltrosExtra.vacio.activos, 0);
       expect(InventarioFiltrosExtra.vacio.isEmpty, isTrue);
-      const f = InventarioFiltrosExtra(tallas: {38, 40}, ventaMax: 50);
+      final f = InventarioFiltrosExtra(tallas: {38, 40}, ventaMax: 50);
       expect(f.activos, 2);
     });
   });
@@ -48,19 +48,19 @@ void main() {
     tearDown(() => db.close());
 
     test('filtra por tallas', () async {
-      const extra = InventarioFiltrosExtra(tallas: {38, 40});
+      final extra = InventarioFiltrosExtra(tallas: {38, 40});
       final total = await dao.contarInventarioConFiltros(const FilterParams(), extra: extra);
       expect(total, 2);
     });
 
     test('también filtra escribiendo los centímetros', () async {
-      const extra = InventarioFiltrosExtra(tallas: {25.5});
+      final extra = InventarioFiltrosExtra(tallas: {25.5});
       final items = await dao.obtenerInventarioConFiltros(const FilterParams(), extra: extra);
       expect(items.map((i) => i.codigo).toSet(), {'b'});
     });
 
     test('talla y cm se combinan; ids de modelos por precio de venta', () async {
-      const extra = InventarioFiltrosExtra(tallas: {39, 25.5, 40});
+      final extra = InventarioFiltrosExtra(tallas: {39, 25.5, 40});
       expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: extra), 2);
       expect(
         await dao.contarInventarioConFiltros(const FilterParams(), idsZapatoPrecio: const []),
