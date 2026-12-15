@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:variedadesjm/shared/data/app_data_provider.dart';
 import 'package:variedadesjm/modules/inventario/control/inventario_filtros_extra.dart';
 import 'package:variedadesjm/shared/themes/colors.dart';
 import 'package:variedadesjm/shared/themes/spacing.dart';
@@ -36,9 +35,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
   final _queryFocusNode = FocusNode();
   String? _idZapato;
   String? _idMarca;
-  final Set<double> _tallas = {};
-  final _costoMin = TextEditingController();
-  final _costoMax = TextEditingController();
+  final _tallaController = TextEditingController();
   final _ventaMin = TextEditingController();
   final _ventaMax = TextEditingController();
   String? _errorRango;
@@ -52,9 +49,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
     _idMarca = actual?.filtroIdMarca;
     _queryController.text = actual?.filtros.query ?? '';
     final extra = actual?.extra ?? InventarioFiltrosExtra.vacio;
-    _tallas.addAll(extra.tallas);
-    _costoMin.text = _texto(extra.costoMin);
-    _costoMax.text = _texto(extra.costoMax);
+    _tallaController.text = (extra.tallas.toList()..sort()).map(_texto).join(', ');
     _ventaMin.text = _texto(extra.ventaMin);
     _ventaMax.text = _texto(extra.ventaMax);
     _queryFocusNode.addListener(_handleQueryFocus);
@@ -68,7 +63,11 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
   static double? _numero(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
-  static String _tallaTexto(double t) => _texto(t);
+  /// Convierte lo escrito ("38 25.5 40") en la lista de valores numéricos.
+  static Set<double> _tallasEscritas(String texto) => {
+        for (final parte in texto.split(RegExp(r'[\s;]+')))
+          if (double.tryParse(parte.replaceAll(',', '.')) case final n?) n,
+      };
 
   void _handleQueryFocus() {
     if (!_queryFocusNode.hasFocus) return;
@@ -87,8 +86,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
     _queryFocusNode.removeListener(_handleQueryFocus);
     _queryController.dispose();
     _scrollController.dispose();
-    _costoMin.dispose();
-    _costoMax.dispose();
+    _tallaController.dispose();
     _ventaMin.dispose();
     _ventaMax.dispose();
     _queryFocusNode.dispose();
@@ -104,13 +102,10 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
 
   /// Aplica la búsqueda escrita y cierra el modal cuando termina de recargar la lista.
   Future<void> _aplicarFiltros(BuildContext context) async {
-    final costoMin = _numero(_costoMin);
-    final costoMax = _numero(_costoMax);
     final ventaMin = _numero(_ventaMin);
     final ventaMax = _numero(_ventaMax);
-    if ((costoMin != null && costoMax != null && costoMin > costoMax) ||
-        (ventaMin != null && ventaMax != null && ventaMin > ventaMax)) {
-      setState(() => _errorRango = 'En cada rango, el mínimo no puede ser mayor que el máximo.');
+    if (ventaMin != null && ventaMax != null && ventaMin > ventaMax) {
+      setState(() => _errorRango = 'El precio mínimo no puede ser mayor que el máximo.');
       return;
     }
     setState(() => _errorRango = null);
@@ -119,9 +114,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
       idMarca: _idMarca,
       estado: ref.read(inventarioControllerProvider).valueOrNull?.filtroEstado,
       extra: InventarioFiltrosExtra(
-        tallas: Set.of(_tallas),
-        costoMin: costoMin,
-        costoMax: costoMax,
+        tallas: _tallasEscritas(_tallaController.text),
         ventaMin: ventaMin,
         ventaMax: ventaMax,
       ),
@@ -162,9 +155,6 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
 
   @override
   Widget build(BuildContext context) {
-    // Tallas que existen en el inventario (más las ya elegidas, por si cambió el stock).
-    final existencias = ref.watch(existenciasProvider).valueOrNull ?? const [];
-    final tallasDisponibles = ({for (final i in existencias) i.talla, ..._tallas}.toList())..sort();
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final availableHeight =
         MediaQuery.sizeOf(context).height - viewInsets.bottom - AppSpacing.md;
@@ -242,27 +232,18 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
             onChanged: (val) => setState(() => _idZapato = val),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Text('Talla', style: TextStyle(fontWeight: FontWeight.w600)),
+          const Text('Talla o centímetros', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: AppSpacing.xs),
-          if (tallasDisponibles.isEmpty)
-            Text('Aún no hay pares registrados', style: TextStyle(color: context.muted))
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final talla in tallasDisponibles)
-                  FilterChip(
-                    label: Text(_tallaTexto(talla)),
-                    selected: _tallas.contains(talla),
-                    onSelected: (on) => setState(() {
-                      on ? _tallas.add(talla) : _tallas.remove(talla);
-                    }),
-                  ),
-              ],
+          TextField(
+            controller: _tallaController,
+            keyboardType: TextInputType.text,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,;\s]'))],
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              hintText: 'Ej: 38 o 25.5 (varios separados por espacio)',
+              prefixIcon: Icon(Icons.straighten),
             ),
-          const SizedBox(height: AppSpacing.md),
-          _filaRango('Costo de compra', _costoMin, _costoMax),
+          ),
           const SizedBox(height: AppSpacing.md),
           _filaRango('Precio de venta', _ventaMin, _ventaMax),
           if (_errorRango != null) ...[

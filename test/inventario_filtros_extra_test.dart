@@ -18,8 +18,8 @@ void main() {
     test('activos cuenta cada criterio una sola vez', () {
       expect(InventarioFiltrosExtra.vacio.activos, 0);
       expect(InventarioFiltrosExtra.vacio.isEmpty, isTrue);
-      const f = InventarioFiltrosExtra(tallas: {38, 40}, costoMin: 5, ventaMax: 50);
-      expect(f.activos, 3);
+      const f = InventarioFiltrosExtra(tallas: {38, 40}, ventaMax: 50);
+      expect(f.activos, 2);
     });
   });
 
@@ -30,18 +30,18 @@ void main() {
     setUp(() async {
       db = await newDatabaseFactoryMemory().openDatabase('inv_extra.db');
       final store = stringMapStoreFactory.store(SembastStores.inventario);
-      Future<void> put(String id, double talla, double costo) => store.record(id).put(db, {
+      Future<void> put(String id, double talla, double cm) => store.record(id).put(db, {
             'idZapato': 'z1',
             'codigo': id,
             'talla': talla,
-            'cm': 25.0,
-            'precioCompra': costo,
+            'cm': cm,
+            'precioCompra': 10.0,
             'fechaCompra': DateTime(2026, 1, 1).toIso8601String(),
             'estado': 'activo',
           });
-      await put('a', 38, 10);
-      await put('b', 39, 20);
-      await put('c', 40, 30);
+      await put('a', 38, 24.5);
+      await put('b', 39, 25.5);
+      await put('c', 40, 26.5);
       dao = InventarioDAO(db);
     });
 
@@ -53,15 +53,15 @@ void main() {
       expect(total, 2);
     });
 
-    test('filtra por rango de costo', () async {
-      const extra = InventarioFiltrosExtra(costoMin: 15, costoMax: 30);
+    test('también filtra escribiendo los centímetros', () async {
+      const extra = InventarioFiltrosExtra(tallas: {25.5});
       final items = await dao.obtenerInventarioConFiltros(const FilterParams(), extra: extra);
-      expect(items.map((i) => i.codigo).toSet(), {'b', 'c'});
+      expect(items.map((i) => i.codigo).toSet(), {'b'});
     });
 
-    test('combina talla y costo, y ids de modelos por precio de venta', () async {
-      const extra = InventarioFiltrosExtra(tallas: {39, 40}, costoMax: 25);
-      expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: extra), 1);
+    test('talla y cm se combinan; ids de modelos por precio de venta', () async {
+      const extra = InventarioFiltrosExtra(tallas: {39, 25.5, 40});
+      expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: extra), 2);
       expect(
         await dao.contarInventarioConFiltros(const FilterParams(), idsZapatoPrecio: const []),
         0,
