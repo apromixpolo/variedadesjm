@@ -259,7 +259,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _campoMedida(_tallaController, 'Talla', 'Ej: 38 39', Icons.numbers)),
+              Expanded(child: _campoMedida(_tallaController, 'Talla', 'Ej: 7.5', Icons.numbers)),
               const SizedBox(width: AppSpacing.md),
               Expanded(child: _campoMedida(_cmController, 'Centímetros', 'Ej: 25.5', Icons.straighten)),
             ],
