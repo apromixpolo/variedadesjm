@@ -80,12 +80,10 @@ class InventarioDAO extends SembastDao<Inventario> {
 
     if (extra != null) {
       if (extra.tallas.isNotEmpty) {
-        // El valor escrito puede ser la talla o los centímetros del par.
-        final valores = extra.tallas.toList();
-        filters.add(Filter.or([
-          Filter.inList('talla', valores),
-          Filter.inList('cm', valores),
-        ]));
+        filters.add(Filter.inList('talla', extra.tallas.toList()));
+      }
+      if (extra.cms.isNotEmpty) {
+        filters.add(Filter.inList('cm', extra.cms.toList()));
       }
     }
 

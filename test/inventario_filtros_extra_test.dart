@@ -53,15 +53,17 @@ void main() {
       expect(total, 2);
     });
 
-    test('también filtra escribiendo los centímetros', () async {
-      final extra = InventarioFiltrosExtra(tallas: {25.5});
+    test('filtra por centímetros, separado de la talla', () async {
+      final extra = InventarioFiltrosExtra(cms: {25.5});
       final items = await dao.obtenerInventarioConFiltros(const FilterParams(), extra: extra);
       expect(items.map((i) => i.codigo).toSet(), {'b'});
     });
 
     test('talla y cm se combinan; ids de modelos por precio de venta', () async {
-      final extra = InventarioFiltrosExtra(tallas: {39, 25.5, 40});
-      expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: extra), 2);
+      final extra = InventarioFiltrosExtra(tallas: {39, 40}, cms: {25.5});
+      expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: extra), 1);
+      final sinCoincidir = InventarioFiltrosExtra(tallas: {38}, cms: {25.5});
+      expect(await dao.contarInventarioConFiltros(const FilterParams(), extra: sinCoincidir), 0);
       expect(
         await dao.contarInventarioConFiltros(const FilterParams(), idsZapatoPrecio: const []),
         0,

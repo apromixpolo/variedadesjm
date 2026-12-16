@@ -36,6 +36,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
   String? _idZapato;
   String? _idMarca;
   final _tallaController = TextEditingController();
+  final _cmController = TextEditingController();
   final _ventaMin = TextEditingController();
   final _ventaMax = TextEditingController();
   String? _errorRango;
@@ -49,7 +50,8 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
     _idMarca = actual?.filtroIdMarca;
     _queryController.text = actual?.filtros.query ?? '';
     final extra = actual?.extra ?? InventarioFiltrosExtra.vacio;
-    _tallaController.text = (extra.tallas.toList()..sort()).map(_texto).join(', ');
+    _tallaController.text = (extra.tallas.toList()..sort()).map(_texto).join(' ');
+    _cmController.text = (extra.cms.toList()..sort()).map(_texto).join(' ');
     _ventaMin.text = _texto(extra.ventaMin);
     _ventaMax.text = _texto(extra.ventaMax);
     _queryFocusNode.addListener(_handleQueryFocus);
@@ -87,6 +89,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
     _queryController.dispose();
     _scrollController.dispose();
     _tallaController.dispose();
+    _cmController.dispose();
     _ventaMin.dispose();
     _ventaMax.dispose();
     _queryFocusNode.dispose();
@@ -115,6 +118,7 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
       estado: ref.read(inventarioControllerProvider).valueOrNull?.filtroEstado,
       extra: InventarioFiltrosExtra(
         tallas: _tallasEscritas(_tallaController.text),
+        cms: _tallasEscritas(_cmController.text),
         ventaMin: ventaMin,
         ventaMax: ventaMax,
       ),
@@ -122,6 +126,26 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
     await ref.read(inventarioControllerProvider.notifier).buscarInventario(_queryController.text);
     if (context.mounted) Navigator.pop(context);
   }
+
+  Widget _campoMedida(
+          TextEditingController controller, String titulo, String hint, IconData icono) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: AppSpacing.xs),
+          TextField(
+            controller: controller,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,;\s]'))],
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: hint,
+              helperText: 'Varios separados por espacio',
+              prefixIcon: Icon(icono),
+            ),
+          ),
+        ],
+      );
 
   Widget _campoRango(TextEditingController controller, String label) => Expanded(
         child: TextField(
@@ -232,17 +256,13 @@ class _InventarioFilterModalState extends ConsumerState<InventarioFilterModal> {
             onChanged: (val) => setState(() => _idZapato = val),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Text('Talla o centímetros', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: AppSpacing.xs),
-          TextField(
-            controller: _tallaController,
-            keyboardType: TextInputType.text,
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,;\s]'))],
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: 'Ej: 38 o 25.5 (varios separados por espacio)',
-              prefixIcon: Icon(Icons.straighten),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _campoMedida(_tallaController, 'Talla', 'Ej: 38 39', Icons.numbers)),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: _campoMedida(_cmController, 'Centímetros', 'Ej: 25.5', Icons.straighten)),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           _filaRango('Precio de venta', _ventaMin, _ventaMax),
